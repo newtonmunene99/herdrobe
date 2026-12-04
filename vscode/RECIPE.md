@@ -123,6 +123,14 @@ Panels:
   remembered) and **Keep open** (the diff in a tab of its own, which survives restarts). When the
   change goes away (staged, committed, discarded) it says "No changes left in …". While it has
   focus, Changes, Files and the status bar keep showing the folder of the last terminal.
+  **Review notes:** clicking a line number picks that line, shift-click or a drag down the
+  numbers picks a range on one side (a 3px accent bar and tint). A bar at the bottom then shows
+  where the lines are, a text field, **Send now** (Cmd-Enter: one question to the session; left
+  blank it asks "Explain this change.") and **Add to review** (Enter). Noted lines keep a yellow
+  bar; clicking one reopens its note to change or delete. **Review (N)** in the header opens a
+  420px panel under it: the notes, an overall note, the session it goes to (changeable), Clear
+  and **Send**, which pastes every note into that agent's terminal as one numbered message with
+  the quoted code, then clears them. With no agent open it says "No agent session open".
 
 **Workspace contexts.** Each of Files, Changes, the status bar and History asks
 `context.js` whether the focused folder has a workspace context. The published copy always says
@@ -197,6 +205,12 @@ Mods in this folder:
   {mod, props, name}`, or `pane.split {pane, direction: "right", mod, props}`), and the new copy
   records its own pane from `focused()`. `diff-pairs.js` pairs unified-diff lines into rows. Keep
   open runs `tab.new {mod: "vscode-diff", props: {request}}` then closes the preview.
+  `review.js` is the pure part of review notes: `pickLines`, `noteAt`, `where`, `askMessage`,
+  `reviewMessage` (notes in file and line order, quotes cut at 12 lines) and `pickAgent` (the
+  session last used for the repo, else an agent of the shown space, else one working inside the
+  repo, else the most recent; `agents()` has no folder, so it comes from `panes()`). Shared
+  `vscode-diff.review` maps `<machine>:<repo>` to `{notes, overall, agent}`. Sending is
+  `hc(["send", address, message])`, with `notify` for the result.
 - `vscode-history`: `exec("git", …)` (log, show, switch, checkout, branch), a second copy of
   itself as a dialog for checkout and branch, `notify`, `pane.split` with `git show`. With props
   `{follow: true}` it shows the focused pane's repo instead (used by VS Code · Inbox).
@@ -217,6 +231,14 @@ Programs it runs: `git`, `sh`, `pbcopy`, `ttt`, `hc`.
 - `run()` returns nothing, so `openDiff` can't learn the new preview's tab id from `tab.new`:
   the preview copy records its own pane and tab (the focused pane right after it opens), and
   `openDiff` reuses it only while that pane is still in `panes()`.
+- **Rows of a virtual list can't carry handlers.** `on_click` or `on_mouse_down` inside the
+  diff's row renderer throws: the rows draw blank while `herdr-app check` passes and `status`
+  shows no errors. Line picking uses `on_item_click` on the list for the row, a press handler on
+  the plain container around it for where the pointer was, and geometry (the list's
+  `VirtualListScrollHandle.offset().y`, event positions divided by `settings().zoom`) for the
+  side and whether it was on a line number.
+- `hc send` waits up to a minute while the target session holds a half-typed draft, so Send can
+  sit on "Sending…".
 - A mod pane has no folder, so `focus.js` keeps the last terminal's place while one has focus;
   without that, opening a diff resets the Changes list it was opened from.
 - **macOS first.** `cmd-` keys, Menlo and the system UI font, traffic-light spacing, `pbcopy`
@@ -258,6 +280,9 @@ Programs it runs: `git`, `sh`, `pbcopy`, `ttt`, `hc`.
   Commit with something staged commits only that file.
 - Clicking two files in Changes one after the other shows each in the same italic Diff tab; Keep
   open leaves a normal tab with the first, and the next click opens a fresh preview.
+- In a Diff tab, dragging down three line numbers, typing a note and pressing Enter leaves a
+  yellow bar on them and **Review (1)** in the header; Send in that panel makes a message
+  starting "Review of <repo>: 1 note" arrive in the chosen agent's terminal, and the bar goes.
 - An agent going working → blocked → done changes its tab's slot from spinner to red dot to green
   dot, and the status bar and Agents badge count it.
 - Clicking a file in Files opens it in ttt beside the focused pane; clicking another reuses that ttt.

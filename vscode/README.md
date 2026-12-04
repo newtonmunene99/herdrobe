@@ -40,7 +40,8 @@ merge `keys.json` into yours. Then pick one with `ctrl-shift-l` or Settings → 
 
 **What the mods run:** `git` (status, diff, add, restore, clean, commit, push, log, checkout,
 branch), `sh`, `pbcopy`,
-`ttt` and `hc` (to read a waiting agent's question off its screen). Nothing reaches the network
+`ttt` and `hc` (to read a waiting agent's question off its screen, and to send your notes on a
+diff to an agent's terminal). Nothing reaches the network
 except `git push`, and only when you click Push.
 
 ## VS Code · Inbox
