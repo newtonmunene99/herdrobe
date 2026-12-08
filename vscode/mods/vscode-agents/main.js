@@ -4,6 +4,7 @@
 //   Finished   finished and not yet settled, as cards with Settle (the header has Settle all)
 //   Working    one row per working agent
 //   Settled    everything else (folded)
+//   No agents  spaces, on any machine, with no agent in them (hidden when there are none)
 // The sections and their order come from the Inbox (inbox.js), which vscode-statusbar tracks (it
 // is on screen from launch, so finishes aren't missed while this view or layout isn't showing).
 // This mod draws them and settles.
@@ -81,13 +82,13 @@ function save(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* per-window nicety only */ }
 }
 
-// The agents sidebar: a space filter header over the four folding sections.
+// The agents sidebar: a space filter header over the folding sections.
 export default class VscodeAgents extends View {
   // Restores the folded sections and the space filter saved by this copy, starts the timers that
   // refresh ages and blocked agents' questions, and listens for key commands.
   init(_props, cx) {
     this.waiting = {}; // address -> the line a blocked agent is waiting on
-    this.open = { needs: true, finished: true, working: true, settled: false, ...load("open", {}) };
+    this.open = { needs: true, finished: true, working: true, settled: false, empty: true, ...load("open", {}) };
     this.filter = load("filter", null); // a space id, or null for every space
     this.picking = false;
     cx.timer.every(30000, (cx) => cx.notify()); // keeps the "4m" ages fresh
@@ -145,7 +146,7 @@ export default class VscodeAgents extends View {
     cx.notify();
   }
 
-  // Draws the header row of section id, listing the agents in items: chevron, name, count, and
+  // Draws the header row of section id, listing the agents (or spaces) in items: chevron, name, count, and
   // Settle all on Finished. Clicking it folds or unfolds the section.
   section(id, name, items, t) {
     const open = this.open[id];
@@ -210,6 +211,22 @@ export default class VscodeAgents extends View {
       .child(div().text_size(11).text_color(t.dim).child(ago(v.when(a))));
   }
 
+  // Draws a space with no agents as one line; clicking it goes there.
+  spaceRow(s, t) {
+    return h_flex().id(`space-${s.id}`).h(24).px(12).gap(7).items_center().cursor_pointer()
+      .bg(s.active ? t.selected : t.background).hover((el) => el.bg(t.hover))
+      .on_click(() => run("space.select", { id: s.id }))
+      .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.spaceMenu(s); })
+      .child(div().w(7).flex_none()) // lines the mark up with the agent rows'
+      .child(div().size(8).rounded(2).bg(spaceColor(t, s)).flex_none())
+      .child(div().flex_1().truncate().text_size(12.5).text_color(t.muted).child(s.machine ? `${s.name} · ${s.machine}` : s.name));
+  }
+
+  // Opens Herdr's own space menu for s: Rename, Close, New / Open / Remove worktree.
+  spaceMenu(s) {
+    openOverlay({ mod: "menu", kind: "popup", width: 200, height: 260, props: { tab: "space", target: { id: s.id } } });
+  }
+
   // Draws the AGENTS title with the space filter button and, while picking, the dropdown of
   // spaces and space actions under it.
   header(t) {
@@ -241,11 +258,7 @@ export default class VscodeAgents extends View {
           if (space && !space.active) run("space.select", { id: space.id });
           cx.notify();
         })
-        // Herdr's own space menu: Rename, Close, New / Open / Remove worktree.
-        .when(Boolean(space), (el) => el.on_mouse_down("right", (_e, cx) => {
-          cx.stop_propagation();
-          openOverlay({ mod: "menu", kind: "popup", width: 200, height: 260, props: { tab: "space", target: { id: space.id } } });
-        }))
+        .when(Boolean(space), (el) => el.on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.spaceMenu(space); }))
         .child(space ? div().size(8).rounded(2).bg(spaceColor(t, space)) : div().size(8).rounded(2).border(1).border_color(t.dim))
         .child(div().flex_1().truncate().text_size(12.5).text_color(t.foreground).child(space ? `${space.name}${space.machine ? ` [${space.machine}]` : ""}` : "All spaces"))
         .when(Boolean(c?.blocked), (el) => el.child(dot(c.blocked, t.blocked)))
@@ -276,7 +289,7 @@ export default class VscodeAgents extends View {
         }))));
   }
 
-  // Sorts the agents into the four sections and draws them, and makes agent.next / agent.prev
+  // Sorts the agents into their sections and draws them, and makes agent.next / agent.prev
   // follow the same order, folded sections included. Runs again on every live-data change.
   render() {
     const t = theme();
@@ -289,10 +302,14 @@ export default class VscodeAgents extends View {
     const tabs = new Map(spaces().flatMap((s) => s.tabs).map((tab) => [tab.id, tab]));
     const all = agents();
     const list = this.filter ? all.filter((a) => a.space === this.filter) : all;
-    // The four sections, each already in its order: Needs you and Finished are queues (pinned,
+    // The agents' four sections, each already in its order: Needs you and Finished are queues (pinned,
     // then waiting longest first), Working and Settled newest change first.
     const v = inboxView(list);
     const { needs, finished, working, settled } = v;
+    // Spaces no agent is in: without these, a space (say, a shell on another machine) would be
+    // missing from "All spaces".
+    const busy = new Set(all.map((a) => a.space));
+    const empty = spaces().filter((s) => !busy.has(s.id) && (!this.filter || s.id === this.filter));
     setAgentOrder([...needs, ...finished, ...working, ...settled].map((a) => a.address));
 
     const body = v_flex().id("agents-list").flex_1().min_h(0).overflow_y_scrollbar()
@@ -303,7 +320,9 @@ export default class VscodeAgents extends View {
       .child(this.section("working", "Working", working, t))
       .when(this.open.working, (el) => el.children(working.map((a) => this.row(a, "working", v, tabs, t))))
       .child(this.section("settled", "Settled", settled, t))
-      .when(this.open.settled, (el) => el.children(settled.map((a) => this.row(a, "settled", v, tabs, t))));
+      .when(this.open.settled, (el) => el.children(settled.map((a) => this.row(a, "settled", v, tabs, t))))
+      .when(empty.length > 0, (el) => el.child(this.section("empty", "No agents", empty, t))
+        .when(this.open.empty, (e) => e.children(empty.map((s) => this.spaceRow(s, t)))));
 
     return v_flex().size_full().bg(t.background).child(this.header(t)).child(body);
   }

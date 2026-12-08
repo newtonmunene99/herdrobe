@@ -53,6 +53,7 @@ except `git push`, and only when you click Push.
   **✓ Settle** (or **Settle all**), or until you've had one selected, with the window in front,
   for 5 seconds. New work brings a settled agent back.
 - **Working** and **Settled**: one row each.
+- **No agents**: spaces with no agent in them, on any machine. Click one to go there.
 - **Spaces** live in the sidebar's `All spaces ⌄` dropdown: pick one to see its agents and go
   there, right-click for Rename, Close and worktrees, or make a new space, open a folder as one,
   or start a worktree.

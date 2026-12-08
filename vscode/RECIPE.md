@@ -311,13 +311,15 @@ Everything above, except:
 - **Activity bar**: only Agents (bot), Files and Changes (git-branch). The Agents badge counts
   Needs you plus Finished.
 - **Left sidebar** (`vscode-agents`), 300px: an `AGENTS` header with a space dropdown
-  (`All spaces ⌄`, accent border when one space is picked), then four folding sections, each
+  (`All spaces ⌄`, accent border when one space is picked), then folding sections, each
   with an uppercase 10.5px title and a count pill:
   - **Needs you**: cards with a 2px `blocked` edge: space swatch and name, age, program icon and
     bold label, then the agent's question in quotes, wrapping to at most two lines.
   - **Finished** (header has **Settle all**): cards with a 2px `done` edge and **✓ Settle**.
   - **Working**: 24px rows, spinner, swatch, `space · label`, age.
   - **Settled**: the same rows with a hollow dot, folded by default.
+  - **No agents**: 24px rows, swatch and `space` (`space · machine` on another machine), for
+    spaces with no agent in them. Not drawn when there are none.
 - **Space dropdown** (opens inline under the header): All spaces, then every space with its
   swatch and red/green counts, a divider, then New space, Open folder as space…, New worktree….
 - **Right sidebar**, 360px (260–720), radius 8, border: a 28px tab strip **Changes | History**.
@@ -341,6 +343,7 @@ Swatches use the same colours as Herdr's own space picker.
   sidebar follows. Order: pinned first, then Needs you and Finished oldest first (whoever has
   waited longest on top), Working and Settled newest change first; `agent.next/prev` follow the
   list, and the status bar's "N finished" goes to the top Finished card.
+- **No agents rows**: click switches to the space; right-click opens Herdr's own space menu.
 - **Space dropdown**: All spaces shows everything; a space filters the list **and switches to
   it**; while one space is picked, switching spaces another way moves the filter along.
   Right-click a space for Herdr's own menu (Rename, Close, worktrees).
